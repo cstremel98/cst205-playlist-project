@@ -1,3 +1,4 @@
+import random
 from flask import Flask, render_template, redirect, url_for
 from flask_bootstrap import Bootstrap5
 from flask_wtf import FlaskForm
@@ -21,6 +22,7 @@ class Playlist(FlaskForm):
     )
 
 playlist = []
+shuffle_mode = False
 
 def store_song(my_song):
     playlist.append(dict(
@@ -38,4 +40,13 @@ def index():
 
 @app.route('/view_playlist')
 def vp():
-    return render_template('vp.html', playlist=playlist)
+    songs = list(playlist)
+    if shuffle_mode:
+        random.shuffle(songs)
+    return render_template('vp.html', playlist=songs, shuffle_mode=shuffle_mode)
+
+@app.route('/toggle_shuffle')
+def toggle_shuffle():
+    global shuffle_mode
+    shuffle_mode = not shuffle_mode
+    return redirect(url_for('vp'))

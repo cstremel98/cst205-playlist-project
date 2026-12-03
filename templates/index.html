@@ -1,25 +1,36 @@
-<!-- templates/index.html -->
 <!doctype html>
 <html lang="en">
-  <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-      <title>CST 205 Playlist</title>
-      {{ bootstrap.load_css() }}
-  </head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playlist</title>
+  {{ bootstrap.load_css() }}
+</head>
 <body>
-    <div class="container mb-4">  
-      <div class="card mt-4">
-        <div class="card-body">
-          <h2 class="card-title">Add to our playlist!</h2>
-          <form method="POST" action="/">
-            {{ form.csrf_token }}
-            {{ form.song_title.label }} 
-            {{ form.song_title(size=32) }}
-            <input type="submit" value="Submit">
-          </form>
-        </div>
-      </div>
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="{{ url_for('index') }}">Playlist</a>
+      <a class="nav-link text-light" href="{{ url_for('vp') }}">View Playlist</a>
     </div>
+  </nav>
+
+  <div class="container mt-5">
+    <h1>Welcome</h1>
+    <p class="lead">Add a song to the playlist.</p>
+
+    <form method="post">
+      {{ form.hidden_tag() }}
+      <div class="mb-3">
+        {{ form.song_title.label(class="form-label") }}
+        {{ form.song_title(class="form-control") }}
+        {% for error in form.song_title.errors %}
+          <div class="text-danger">{{ error }}</div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="btn btn-primary">Add Song</button>
+    </form>
+  </div>
+
+  {{ bootstrap.load_js() }}
 </body>
 </html>

@@ -12,6 +12,16 @@
       <div class="card mt-4">
         <div class="card-body">
           <h2 class="card-title">Playlist (so far)</h2>
+
+          <div class="mb-3">
+            {% if shuffle_mode %}
+              <a class="btn btn-success" href="{{ url_for('toggle_shuffle') }}">Shuffle: ON</a>
+              <a class="btn btn-outline-secondary" href="{{ url_for('vp') }}">Reshuffle</a>
+            {% else %}
+              <a class="btn btn-outline-primary" href="{{ url_for('toggle_shuffle') }}">Shuffle: OFF</a>
+            {% endif %}
+          </div>
+
           <ul class="list-group">
             {% for item in playlist %}
               <li class="list-group-item">{{ item.song }}</li>
