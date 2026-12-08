@@ -9,6 +9,7 @@ from flask_bootstrap import Bootstrap5
 from flask_wtf import FlaskForm
 from wtforms import StringField
 from wtforms.validators import DataRequired
+import random
 
 app = Flask(__name__)
 
@@ -50,7 +51,7 @@ def search_itunes(term, limit):
     response = requests.get(endpoint, params=payload, timeout=5)
     response.raise_for_status()
     data = response.json()
-    return data.get("results", [])
+    return data.get("results") or []
 
 
 @app.route("/lyrics")
@@ -100,3 +101,64 @@ def toggle_shuffle():
     global shuffle_mode
     shuffle_mode = not shuffle_mode
     return redirect(url_for('vp'))
+
+@app.route("/searching")
+def searching():
+    term = request.args.get("q", "").strip()
+    results = []
+    error = None
+    
+    if term:
+        try:
+            results = search_itunes(term, 20)
+            if not results:
+                error = "No songs found."
+        except requests.RequestException:
+            error = "Error fetching search results."
+
+    return render_template("searching.html", term=term, results=results, error=error)
+
+@app.route("/track")
+def track_details():
+    artist = request.args.get("artist", "").strip()
+    title = request.args.get("title", "").strip()
+
+    if not artist or not title:
+        return redirect(url_for("searching"))
+    
+    track = None
+    error = None
+
+    try:
+        results = search_itunes(f"{artist} {title}", 1)
+        if results:
+            track = results[0]
+        else:
+            error = "Track not found."
+    except requests.RequestException:
+        error = "Error fetching track details."
+
+    return render_template("track.html", artist=artist, title=title, track=track, error=error)
+
+@app.route("/discover")
+def discover():
+    genres = ["Pop", "Rock", "Hip-Hop", "Jazz", "Classical", "Metal", "Rap", "Country", "Electronic", "R&B"]
+    categories = []
+
+    for genre in genres:
+        songs = []
+        error = None
+
+        try:
+            songs = search_itunes(genre, 50)
+            random.shuffle(songs)
+        except requests.RequestException:
+            error = "Error fetching songs."
+        categories.append({
+            "genre": genre,
+            "songs": songs[:10],
+            "error": error
+        })
+
+    return render_template("discover.html", categories=categories)
+    

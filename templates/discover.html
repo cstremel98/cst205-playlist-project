@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discover Music</title>
+    {{ bootstrap.load_css() }}
+</head>
+<body>
+    <main class="container my-4">
+        <nav class="d-flex gap-3 mb-4" aria-label="Music pages">
+            <a href="{{ url_for('index') }}">Playlist</a>
+            <a href="{{ url_for('searching') }}">Search Music</a>
+            <a href="{{ url_for('lyrics') }}">Search Lyrics</a>
+        </nav>
+
+        <h1>Discover Music</h1>
+
+        {% for category in categories %}
+            <section class="mb-5">
+                <h2>{{ category.genre }}</h2>
+
+                {% if category.error %}
+                    <p class="alert alert-warning" role="alert">{{ category.error }}</p>
+                {% elif category.songs %}
+                    <div class="row g-3">
+                        {% for track in category.songs %}
+                            <div class="col-sm-6 col-lg-4">
+                                <article class="card h-100">
+                                    <div class="card-body">
+                                        {% if track.artworkUrl100 %}
+                                            <img src="{{ track.artworkUrl100 }}"
+                                                 alt="Album artwork" width="100" height="100"
+                                                 class="rounded mb-3">
+                                        {% endif %}
+
+                                        <h3 class="h5">{{ track.trackName }}</h3>
+                                        <p>{{ track.artistName }}</p>
+
+                                        {% if track.previewUrl %}
+                                            <audio controls preload="none" class="w-100"
+                                                   src="{{ track.previewUrl }}"
+                                                   aria-label="Preview of {{ track.trackName }}">
+                                            </audio>
+                                        {% endif %}
+
+                                        <a class="d-block mt-2"
+                                           href="{{ url_for('track_details', artist=track.artistName, title=track.trackName) }}">
+                                            Track details
+                                        </a>
+                                    </div>
+                                </article>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p>No songs found.</p>
+                {% endif %}
+            </section>
+        {% endfor %}
+    </main>
+    
+</body>
+</html>
