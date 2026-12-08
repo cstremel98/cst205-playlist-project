@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Music Playlist{% endblock %}</title>
+    {{ bootstrap.load_css() }}
+</head>
+<body>
+    <main class="container my-4">
+        <nav class="d-flex flex-wrap gap-3 mb-4" aria-label="Music pages">
+            <a href="{{ url_for('index') }}">Playlist</a>
+            <a href="{{ url_for('searching') }}">Search Music</a>
+            <a href="{{ url_for('lyrics') }}">Search Lyrics</a>
+        </nav>
+
+        {% block content %}{% endblock %}
+    </main>
+    
+</body>
+</html>

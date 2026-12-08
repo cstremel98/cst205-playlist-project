@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Search</title>
+    {{ bootstrap.load_css() }}
+</head>
+<body>
+    <main class="container my-4">
+        <nav class="d-flex flex-wrap gap-3 mb-4" aria-label="Music pages">
+            <a href="{{ url_for('index') }}">Playlist</a>
+            <a href="{{ url_for('discover') }}">Discover Music</a>
+            <a href="{{ url_for('lyrics') }}">Search Lyrics</a>
+        </nav>
+
+        <h1>Search for Music</h1>
+
+        <form method="get" action="{{ url_for('searching') }}" class="mb-4">
+            <label for="q" class="form-label">Song or artist</label>
+            <div class="input-group">
+                <input id="q" name="q" class="form-control"
+                       value="{{ term }}" required>
+                <button type="submit" class="btn btn-primary">Search</button>
+            </div>
+        </form>
+
+        {% if error %}
+            <p class="alert alert-warning" role="alert">{{ error }}</p>
+        {% endif %}
+
+        <div class="row g-3">
+            {% for track in results %}
+                <div class="col-sm-6 col-lg-4">
+                    <article class="card h-100">
+                        <div class="card-body">
+                            {% if track.artworkUrl100 %}
+                                <img src="{{ track.artworkUrl100 }}"
+                                     alt="Album artwork" width="100" height="100"
+                                     class="rounded mb-3">
+                            {% endif %}
+
+                            <h2 class="h5">{{ track.trackName }}</h2>
+                            <p>{{ track.artistName }}</p>
+
+                            {% if track.previewUrl %}
+                                <audio controls preload="none" class="w-100"
+                                       src="{{ track.previewUrl }}"
+                                       aria-label="Preview of {{ track.trackName }}">
+                                </audio>
+                            {% endif %}
+
+                            <p class="mt-2">
+                                <a class="btn btn-primary"
+                                   href="{{ url_for('track_details', artist=track.artistName, title=track.trackName) }}">
+                                    Track Details
+                                </a>
+                            </p>
+                        </div>
+                    </article>
+                </div>
+            {% endfor %}
+        </div>
+    </main>
+    
+</body>
+</html>

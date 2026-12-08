@@ -1,0 +1,26 @@
+<article class="card h-100">
+    <div class="card-body">
+        {% if track.artworkUrl100 %}
+            <img src="{{ track.artworkUrl100 }}"
+                 alt="Album artwork"
+                 width="100"
+                 height="100"
+                 class="rounded mb-3">
+        {% endif %}
+
+        <h3 class="h5">{{ track.trackName }}</h3>
+        <p class="text-muted">{{ track.artistName }}</p>
+
+        {% if track.previewUrl %}
+            <audio controls preload="none" class="w-100"
+                   src="{{ track.previewUrl }}"
+                   aria-label="Preview of {{ track.trackName }}">
+            </audio>
+        {% endif %}
+
+        <a class="d-block mt-2"
+           href="{{ url_for('track_details', artist=track.artistName, title=track.trackName) }}">
+            Track details
+        </a>
+    </div>
+</article>

@@ -1,3 +1,4 @@
+<!-- templates/index.html -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -7,10 +8,13 @@
   {{ bootstrap.load_css() }}
 </head>
 <body>
-  <nav class="navbar navbar-dark bg-dark">
-    <div class="container">
+  <nav class="navbar navbar-dark bg-dark" aria-label="Main navigation">
+    <div class="container justify-content-start flex-wrap gap-3">
       <a class="navbar-brand" href="{{ url_for('index') }}">Playlist</a>
       <a class="nav-link text-light" href="{{ url_for('vp') }}">View Playlist</a>
+      <a class="nav-link text-light" href="{{ url_for('searching') }}">Search Music</a>
+      <a class="nav-link text-light" href="{{ url_for('discover') }}">Discover Music</a>
+      <a class="nav-link text-light" href="{{ url_for('lyrics') }}">Search Lyrics</a>
     </div>
   </nav>
 
