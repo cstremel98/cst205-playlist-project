@@ -7,7 +7,7 @@ import requests
 from flask import Flask, render_template, redirect, url_for, request
 from flask_bootstrap import Bootstrap5
 from flask_wtf import FlaskForm
-from wtforms import StringField
+from wtforms import StringField, SubmitField
 from wtforms.validators import DataRequired
 import random
 
@@ -25,6 +25,8 @@ class Playlist(FlaskForm):
         'Song Title', 
         validators=[DataRequired()]
     )
+    submit_add = SubmitField("Add Song")
+    submit_remove = SubmitField("Remove Song")
 
 playlist = []
 shuffle_mode = False
@@ -36,8 +38,11 @@ def store_song(my_song):
     ))
 
 def remove_song(my_song):
-    if my_song in playlist:
-        playlist.remove(my_song)
+    for item in playlist:
+        if item["song"] == my_song:
+            playlist.remove(item)
+            return
+    print(f"{my_song} not found.")
         
 def search_itunes(term, limit):
     endpoint = "https://itunes.apple.com/search"
@@ -85,7 +90,10 @@ def lyrics():
 def index():
     form = Playlist()
     if form.validate_on_submit():
-        store_song(form.song_title.data)
+        if form.submit_add.data:
+            store_song(form.song_title.data)
+        if form.submit_remove.data:
+            remove_song(form.song_title.data)
         return redirect(url_for('vp'))
     return render_template('index.html', form=form)
 
