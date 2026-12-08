@@ -22,7 +22,7 @@ bootstrap = Bootstrap5(app)
 
 class Playlist(FlaskForm):
     song_title = StringField(
-        'Song Title', 
+        'Song Title',
         validators=[DataRequired()]
     )
     submit_add = SubmitField("Add Song")
@@ -32,6 +32,13 @@ playlist = []
 shuffle_mode = False
 
 def store_song(my_song):
+    my_song = my_song.strip()
+
+    # Prevent adding duplicate songs
+    for item in playlist:
+        if item["song"].strip().lower() == my_song.lower():
+            return
+
     playlist.append(dict(
         song = my_song,
         date = datetime.today()
@@ -43,7 +50,7 @@ def remove_song(my_song):
             playlist.remove(item)
             return
     print(f"{my_song} not found.")
-        
+
 def search_itunes(term, limit):
     endpoint = "https://itunes.apple.com/search"
     payload = {
@@ -85,7 +92,7 @@ def lyrics():
             error = "Error fetching lyrics."
     return render_template("lyrics.html", artist=artist, title=title, lyrics=lyrics_text, error=error)
 
-                
+
 @app.route('/', methods=['GET', 'POST'])
 def index():
     form = Playlist()
@@ -115,7 +122,7 @@ def searching():
     term = request.args.get("q", "").strip()
     results = []
     error = None
-    
+
     if term:
         try:
             results = search_itunes(term, 20)
@@ -133,7 +140,7 @@ def track_details():
 
     if not artist or not title:
         return redirect(url_for("searching"))
-    
+
     track = None
     error = None
 
@@ -169,4 +176,3 @@ def discover():
         })
 
     return render_template("discover.html", categories=categories)
-    
