@@ -37,6 +37,7 @@ def store_song(my_song):
         date = datetime.today()
     ))
 
+# https://stackoverflow.com/questions/64963499/multiple-submit-button-in-a-single-page-using-flask-and-wtforms
 def remove_song(my_song):
     for item in playlist:
         if item["song"] == my_song:
