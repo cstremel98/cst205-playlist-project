@@ -1,40 +1,96 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Lyrics Search</title>
     {{ bootstrap.load_css() }}
+    <style>
+        body {
+            background-color: #f5f5f5;
+        }
+        .navbar-brand {
+            font-weight: 600;
+        }
+        .lyrics-card {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+    </style>
 </head>
 <body>
-    <main class="container py-4">
-        <a href="{{ url_for('index') }}">Back to playlist</a>
-        <h1 class="my-4">Search for Lyrics</h1>
-
-        <form method="get" action="{{ url_for('lyrics') }}" class="row g-3 mb-4">
-            <div class="col-md-6">
-                <label for="artist" class="form-label">Artist</label>
-                <input id="artist" name="artist" class="form-control"
-                       value="{{ artist }}" required>
+    <nav class="navbar navbar-dark bg-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                My Playlist
+            </a>
+            <div class="d-flex gap-3">
+    <a class="text-light text-decoration-none"
+       href="{{ url_for('index') }}">
+        Home
+    </a>
+    <a class="text-light text-decoration-none"
+       href="{{ url_for('vp') }}">
+        Playlist
+    </a>
+    <a class="text-light text-decoration-none"
+       href="{{ url_for('lyrics') }}">
+        Lyrics
+    </a>
+</div>
+        </div>
+    </nav>
+    <main class="container">
+        <div class="card lyrics-card shadow-sm">
+            <div class="card-body">
+                <h1 class="h2">Search for Lyrics</h1>
+                <p class="text-muted">
+                    Enter an artist and song title to search for lyrics.
+                </p>
+                <form method="get"
+                      action="{{ url_for('lyrics') }}"
+                      class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label for="artist" class="form-label">
+                            Artist
+                        </label>
+                        <input id="artist"
+                               name="artist"
+                               class="form-control"
+                               value="{{ artist }}"
+                               required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="title" class="form-label">
+                            Song Title
+                        </label>
+                        <input id="title"
+                               name="title"
+                               class="form-control"
+                               value="{{ title }}"
+                               required>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">
+                            Search
+                        </button>
+                    </div>
+                </form>
+                {% if error %}
+                    <div class="alert alert-danger">
+                        {{ error }}
+                    </div>
+                {% endif %}
+                {% if lyrics %}
+                    <h2 class="h4">
+                        {{ title }} by {{ artist }}
+                    </h2>
+                    <pre class="border rounded bg-light p-3"
+                         style="white-space: pre-wrap;">{{ lyrics }}</pre>
+                {% endif %}
             </div>
-            <div class="col-md-6">
-                <label for="title" class="form-label">Song Title</label>
-                <input id="title" name="title" class="form-control"
-                       value="{{ title }}" required>
-            </div>
-            <div class="col-12">
-                <button type="submit" class="btn btn-primary">Search</button>
-            </div>
-        </form>
-
-        {% if error %}
-            <div class="alert alert-danger" role="alert">{{ error }}</div>
-        {% endif %}
-
-        {% if lyrics %}
-            <h2 class="h4">{{ title }} by {{ artist }}</h2>
-            <pre class="border rounded bg-light p-3" style="white-space: pre-wrap;">{{ lyrics }}</pre>
-        {% endif %}
+        </div>
     </main>
 </body>
 </html>
+

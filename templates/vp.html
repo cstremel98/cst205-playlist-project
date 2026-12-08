@@ -1,37 +1,91 @@
-<!-- templates/vp.html -->
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
-  <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-      <title>Playlist Results</title>
-      {{ bootstrap.load_css() }}
-  </head>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Playlist</title>
+    {{ bootstrap.load_css() }}
+    <style>
+        body {
+            background-color: #f5f5f5;
+        }
+        .navbar-brand {
+            font-weight: 600;
+        }
+        .playlist-card {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+    </style>
+</head>
 <body>
-    <div class="container mb-4">  
-      <div class="card mt-4">
-        <div class="card-body">
-          <h2 class="card-title">Playlist (so far)</h2>
-
-          <div class="mb-3">
-            {% if shuffle_mode %}
-              <a class="btn btn-success" href="{{ url_for('toggle_shuffle') }}">Shuffle: ON</a>
-              <a class="btn btn-outline-secondary" href="{{ url_for('vp') }}">Reshuffle</a>
-            {% else %}
-              <a class="btn btn-outline-primary" href="{{ url_for('toggle_shuffle') }}">Shuffle: OFF</a>
-            {% endif %}
-          </div>
-
-          <ul class="list-group">
-            {% for item in playlist %}
-              <li class="list-group-item">{{ item.song }}</li>
-            {% endfor %}
-          </ul>
+    <nav class="navbar navbar-dark bg-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                My Playlist
+            </a>
+            <div class="d-flex gap-3">
+    <a class="text-light text-decoration-none"
+       href="{{ url_for('index') }}">
+        Home
+    </a>
+    <a class="text-light text-decoration-none"
+       href="{{ url_for('vp') }}">
+        Playlist
+    </a>
+    <a class="text-light text-decoration-none"
+       href="{{ url_for('lyrics') }}">
+        Lyrics
+    </a>
+</div>
         </div>
-        <div class="card-footer">
-          <a href="{{ url_for('index') }}" class="card-link">Take me home</a>
+    </nav>
+    <main class="container">
+        <div class="card playlist-card shadow-sm">
+            <div class="card-body">
+                <h1 class="h2">My Playlist</h1>
+                <p class="text-muted">
+                    Songs you have added so far.
+                </p>
+                <div class="mb-3">
+                    {% if shuffle_mode %}
+                        <a class="btn btn-success"
+                           href="{{ url_for('toggle_shuffle') }}">
+                            Shuffle: ON
+                        </a>
+                        <a class="btn btn-outline-secondary"
+                           href="{{ url_for('vp') }}">
+                            Reshuffle
+                        </a>
+                    {% else %}
+                        <a class="btn btn-outline-primary"
+                           href="{{ url_for('toggle_shuffle') }}">
+                            Shuffle: OFF
+                        </a>
+                    {% endif %}
+                </div>
+                {% if playlist %}
+                    <ol class="list-group list-group-numbered">
+                        {% for item in playlist %}
+                            <li class="list-group-item">
+                                {{ item.song }}
+                            </li>
+                        {% endfor %}
+                    </ol>
+                {% else %}
+                    <div class="alert alert-secondary">
+                        Your playlist is empty. Add a song to get started.
+                    </div>
+                {% endif %}
+            </div>
+            <div class="card-footer">
+                <a href="{{ url_for('index') }}"
+                   class="btn btn-primary btn-sm">
+                    Add Another Song
+                </a>
+            </div>
         </div>
-      </div>
-    </div>
+    </main>
 </body>
 </html>
+
