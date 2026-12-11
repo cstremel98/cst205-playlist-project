@@ -1,0 +1,113 @@
+{% extends "music_base.html" %}
+
+{% block title %}Nearby Artists{% endblock %}
+
+{% block content %}
+
+<h1 class="fw-bold mb-3">Nearby Artists</h1>
+
+
+<button id="find-nearby" class="btn btn-success">
+    Use My Location
+</button>
+
+<div id="loading-state" class="mt-3" hidden>
+    <img
+        id="location-image"
+        src="https://media.tenor.com/IVh7YxGaB_4AAAAe/nerd-emoji.png"
+        width="64"
+        height="64"
+        alt="Requesting location"
+        class="rounded"
+        style="object-fit: cover;"
+    >
+</div>
+
+<p id="status" class="mt-3"></p>
+
+<div id="artist-results" class="row g-4 mt-3"></div>
+
+<script>
+const button = document.getElementById("find-nearby");
+const loadingState = document.getElementById("loading-state");
+const locationImage = document.getElementById("location-image");
+const status = document.getElementById("status");
+const resultsContainer = document.getElementById("artist-results");
+
+const loadingImage =
+    "https://media.tenor.com/IVh7YxGaB_4AAAAe/nerd-emoji.png";
+
+const successImage =
+    "https://i.pinimg.com/736x/7d/13/9a/7d139a3ed749e7e4d97d5cb2d5a91d86.jpg";
+
+button.addEventListener("click", () => {
+    if (!navigator.geolocation) {
+        status.textContent =
+            "Geolocation is not supported by this browser.";
+        return;
+    }
+
+    button.disabled = true;
+    status.textContent = "";
+    resultsContainer.innerHTML = "";
+
+    locationImage.src = loadingImage;
+    locationImage.alt = "Requesting location";
+    loadingState.hidden = false;
+
+    navigator.geolocation.getCurrentPosition(
+        async (position) => {
+            try {
+                const response = await fetch(
+                    "{{ url_for('api_nearby_artists') }}",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.error || "Location request failed."
+                    );
+                }
+
+                locationImage.src = successImage;
+                locationImage.alt = "Location found";
+
+                status.textContent =
+                    `Location received: ` +
+                    `${data.latitude.toFixed(4)}, ` +
+                    `${data.longitude.toFixed(4)}`;
+
+                if (data.artists.length === 0) {
+                    resultsContainer.innerHTML =
+                        "<p>...</p>";
+                }
+
+            } catch (error) {
+                loadingState.hidden = true;
+                status.textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        },
+        () => {
+            loadingState.hidden = true;
+            status.textContent =
+                "Location permission was denied or unavailable.";
+            button.disabled = false;
+        }
+    );
+});
+</script>
+
+{% endblock %}
