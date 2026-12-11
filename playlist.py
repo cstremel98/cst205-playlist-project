@@ -1,5 +1,5 @@
 import random
-from flask import Flask, render_template, redirect, url_for
+from flask import Flask, render_template, redirect, url_for, request, jsonify
 from datetime import datetime
 from urllib.parse import quote
 
@@ -11,6 +11,11 @@ from wtforms import StringField, SubmitField
 from wtforms.validators import DataRequired
 import random
 
+import os
+import pickle
+from geopy.geocoders import Nominatim
+from geopy.extra.rate_limiter import RateLimiter
+
 app = Flask(__name__)
 
 # For classroom demonstration only.
@@ -19,6 +24,75 @@ app = Flask(__name__)
 app.config['SECRET_KEY'] = 'csumb-otter'
 
 bootstrap = Bootstrap5(app)
+
+# === GPS ====================================================================
+MUSICBRAINZ_HEADERS = {
+    "User-Agent": "Soundroom (cstremel@csumb.edu)",
+    "Accept": "application/json"
+}
+
+LOCATION_CACHE = "artist_locations.pkl"
+
+geocoder = Nominatim(
+    user_agent="Soundroom (cstremel@csumb.edu)",
+)
+
+geocode_request = RateLimiter(
+    geocoder.geocode,
+    min_delay_seconds=1
+)
+
+def load_location_cache():
+    if not os.path.exists(LOCATION_CACHE):
+        return {}
+
+    try:
+        with open(LOCATION_CACHE, "rb") as file:
+            cache = pickle.load(file)
+
+        return cache if isinstance(cache, dict) else {}
+
+    except (
+        EOFError,
+        pickle.UnpicklingError,
+        AttributeError
+    ):
+        return {}
+
+
+def save_location_cache(cache):
+    with open(LOCATION_CACHE, "wb") as file:
+        pickle.dump(cache, file)
+
+
+def geocode_artist_area(place_name):
+    if not place_name:
+        return None
+
+    place_name = place_name.strip()
+    cache = load_location_cache()
+
+    if place_name in cache:
+        return cache[place_name]
+
+    location = geocode_request(place_name)
+
+    if location is None:
+        cache[place_name] = None
+        save_location_cache(cache)
+        return None
+
+    coordinates = {
+        "latitude": location.latitude,
+        "longitude": location.longitude,
+        "display_name": location.address
+    }
+
+    cache[place_name] = coordinates
+    save_location_cache(cache)
+
+    return coordinates
+# ============================================================================
 
 class Playlist(FlaskForm):
     song_title = StringField(
@@ -176,3 +250,116 @@ def discover():
         })
 
     return render_template("discover.html", categories=categories)
+
+@app.route("/gps")
+def gps():
+    return render_template("gps.html")
+
+@app.post("/api/nearby-artists")
+def api_nearby_artists():
+    data = request.get_json(silent=True) or {}
+
+    try:
+        latitude = float(data["latitude"])
+        longitude = float(data["longitude"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({
+            "error": "Valid latitude and longitude are required."
+        }), 400
+
+    if not -90 <= latitude <= 90:
+        return jsonify({"error": "Invalid latitude."}), 400
+
+    if not -180 <= longitude <= 180:
+        return jsonify({"error": "Invalid longitude."}), 400
+
+    # Artist lookup will be added next.
+    artists = []
+
+    return jsonify({
+        "latitude": latitude,
+        "longitude": longitude,
+        "radius_miles": 50,
+        "artists": artists
+    })
+
+@app.route("/api/artist-search")
+def artist_search():
+    artist_name = request.args.get("name", "").strip()
+
+    if not artist_name:
+        return jsonify({
+            "error": "Artist name is required."
+        }), 400
+
+    try:
+        response = requests.get(
+            "https://musicbrainz.org/ws/2/artist",
+            params={
+                "query": f'artist:"{artist_name}"',
+                "fmt": "json",
+                "limit": 5
+            },
+            headers=MUSICBRAINZ_HEADERS,
+            timeout=10
+        )
+
+        response.raise_for_status()
+
+        artists = []
+
+        for artist in response.json().get("artists", []):
+            area = artist.get("area") or {}
+            begin_area = artist.get("begin-area") or {}
+
+            area_name = (
+                area.get("name")
+                or begin_area.get("name")
+            )
+
+            coordinates = geocode_artist_area(area_name)
+
+            artists.append({
+                "name": artist.get("name"),
+                "musicbrainz_id": artist.get("id"),
+                "area": area_name,
+                "coordinates": coordinates
+            })
+
+        return jsonify({"artists": artists})
+
+    except requests.RequestException as error:
+        print("MusicBrainz error:", repr(error), flush=True)
+
+        return jsonify({
+            "error": "Unable to reach MusicBrainz."
+        }), 502
+
+
+@app.route("/api/geocode")
+def geocode_api():
+    place_name = request.args.get("place", "").strip()
+
+    if not place_name:
+        return jsonify({
+            "error": "Place is required."
+        }), 400
+
+    try:
+        coordinates = geocode_artist_area(place_name)
+    except Exception as error:
+        print("Geocoding error:", repr(error), flush=True)
+
+        return jsonify({
+            "error": "Unable to geocode this place."
+        }), 502
+
+    if coordinates is None:
+        return jsonify({
+            "error": "Place could not be found."
+        }), 404
+
+    return jsonify({
+        "place": place_name,
+        "coordinates": coordinates
+    })
