@@ -15,6 +15,7 @@ import os
 import pickle
 from geopy.geocoders import Nominatim
 from geopy.extra.rate_limiter import RateLimiter
+from geopy.distance import geodesic
 
 app = Flask(__name__)
 
@@ -92,6 +93,32 @@ def geocode_artist_area(place_name):
     save_location_cache(cache)
 
     return coordinates
+
+RADIUS_MILES = 50
+
+
+def calculate_distance_miles(
+    user_latitude,
+    user_longitude,
+    artist_coordinates
+):
+    if not artist_coordinates:
+        return None
+
+    user_point = (
+        user_latitude,
+        user_longitude
+    )
+
+    artist_point = (
+        artist_coordinates["latitude"],
+        artist_coordinates["longitude"]
+    )
+
+    return round(
+        geodesic(user_point, artist_point).miles,
+        1
+    )
 # ============================================================================
 
 class Playlist(FlaskForm):
@@ -286,11 +313,29 @@ def api_nearby_artists():
 @app.route("/api/artist-search")
 def artist_search():
     artist_name = request.args.get("name", "").strip()
+    user_latitude = request.args.get("lat", type=float)
+    user_longitude = request.args.get("lon", type=float)
 
     if not artist_name:
         return jsonify({
             "error": "Artist name is required."
         }), 400
+
+    if (
+        (user_latitude is None and user_longitude is not None)
+        or
+        (user_latitude is not None and user_longitude is None)
+    ):
+        return jsonify({
+            "error": "Both latitude and longitude are required."
+        }), 400
+
+    if user_latitude is not None:
+        if not -90 <= user_latitude <= 90:
+            return jsonify({"error": "Invalid latitude."}), 400
+
+        if not -180 <= user_longitude <= 180:
+            return jsonify({"error": "Invalid longitude."}), 400
 
     try:
         response = requests.get(
@@ -309,24 +354,53 @@ def artist_search():
         artists = []
 
         for artist in response.json().get("artists", []):
+            artist_type = artist.get("type")
+            returned_name = artist.get("name", "")
+
+            if artist_type not in {"Person", "Group"}:
+                continue
+
+            if returned_name.casefold() != artist_name.casefold():
+                continue
+
             area = artist.get("area") or {}
             begin_area = artist.get("begin-area") or {}
 
             area_name = (
-                area.get("name")
-                or begin_area.get("name")
+                begin_area.get("name")
+                or area.get("name")
             )
+
+            if not area_name:
+                continue
 
             coordinates = geocode_artist_area(area_name)
 
+            if not coordinates:
+                continue
+
+            distance_miles = calculate_distance_miles(
+                user_latitude,
+                user_longitude,
+                coordinates
+            )
+
             artists.append({
-                "name": artist.get("name"),
+                "name": returned_name,
+                "type": artist_type,
                 "musicbrainz_id": artist.get("id"),
                 "area": area_name,
-                "coordinates": coordinates
+                "coordinates": coordinates,
+                "distance_miles": distance_miles,
+                "within_radius": distance_miles <= RADIUS_MILES
             })
 
-        return jsonify({"artists": artists})
+
+        return jsonify({
+            "query": artist_name,
+            "radius_miles": RADIUS_MILES,
+            "artists": artists
+        })
 
     except requests.RequestException as error:
         print("MusicBrainz error:", repr(error), flush=True)
@@ -335,8 +409,13 @@ def artist_search():
             "error": "Unable to reach MusicBrainz."
         }), 502
 
+    except Exception as error:
+        print("Artist search error:", repr(error), flush=True)
 
-@app.route("/api/geocode")
+        return jsonify({
+            "error": "Unable to calculate artist distance."
+        }), 502
+
 def geocode_api():
     place_name = request.args.get("place", "").strip()
 
