@@ -1,41 +1,92 @@
-<!-- templates/index.html -->
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Playlist</title>
-  {{ bootstrap.load_css() }}
-</head>
-<body>
-  <nav class="navbar navbar-dark bg-dark" aria-label="Main navigation">
-    <div class="container justify-content-start flex-wrap gap-3">
-      <a class="navbar-brand" href="{{ url_for('index') }}">Playlist</a>
-      <a class="nav-link text-light" href="{{ url_for('vp') }}">View Playlist</a>
-      <a class="nav-link text-light" href="{{ url_for('searching') }}">Search Music</a>
-      <a class="nav-link text-light" href="{{ url_for('discover') }}">Discover Music</a>
-      <a class="nav-link text-light" href="{{ url_for('lyrics') }}">Search Lyrics</a>
+{% extends "music_base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+
+<div class="mb-5">
+    <h1 class="display-5 fw-bold">Your Music Library</h1>
+    <p class="text-secondary">
+        Create your playlist and discover new music.
+    </p>
+</div>
+
+<div class="row g-4">
+
+    <div class="col-lg-7">
+
+        <div class="card bg-black rounded-3">
+            <div class="card-body p-4">
+
+                <h3 class="mb-4">Manage Playlist</h3>
+
+                <form method="post">
+
+                    {{ form.hidden_tag() }}
+
+                    <div class="mb-3">
+
+                        {{ form.song_title.label(class="form-label") }}
+
+                        {{ form.song_title(
+                            class="form-control",
+                            placeholder="Enter a song title"
+                        ) }}
+
+                        {% for error in form.song_title.errors %}
+                            <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+
+                    </div>
+
+                    {{ form.submit_add(class="btn btn-success") }}
+                    {{ form.submit_remove(class="btn btn-outline-light") }}
+
+                </form>
+
+                <hr>
+
+                <a href="{{ url_for('vp') }}"
+                   class="btn btn-outline-success">
+                    View Playlist
+                </a>
+
+            </div>
+        </div>
+
     </div>
-  </nav>
 
-  <div class="container mt-5">
-    <h1>Welcome</h1>
-    <p class="lead">Add a song to the playlist.</p>
+    <div class="col-lg-5">
 
-    <form method="post">
-      {{ form.hidden_tag() }}
-      <div class="mb-3">
-        {{ form.song_title.label(class="form-label") }}
-        {{ form.song_title(class="form-control") }}
-        {{ form.submit_add(class="btn btn-primary") }}
-        {{ form.submit_remove(class="btn btn-primary") }}
-        {% for error in form.song_title.errors %}
-          <div class="text-danger">{{ error }}</div>
-        {% endfor %}
-      </div>
-    </form>
-  </div>
+        <div class="card bg-black rounded-3">
+            <div class="card-body p-4">
 
-  {{ bootstrap.load_js() }}
-</body>
-</html>
+                <h3 class="mb-4">Explore Music</h3>
+
+                <div class="d-grid gap-3">
+
+                    <a href="{{ url_for('searching') }}"
+                       class="btn btn-outline-light">
+                        Search Music
+                    </a>
+
+                    <a href="{{ url_for('discover') }}"
+                       class="btn btn-outline-light">
+                        Discover Music
+                    </a>
+
+                    <a href="{{ url_for('lyrics') }}"
+                       class="btn btn-outline-light">
+                        Find Lyrics
+                    </a>
+
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

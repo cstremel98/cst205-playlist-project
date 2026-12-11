@@ -1,37 +1,94 @@
-<!-- templates/vp.html -->
-<!doctype html>
-<html lang="en">
-  <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-      <title>Playlist Results</title>
-      {{ bootstrap.load_css() }}
-  </head>
-<body>
-    <div class="container mb-4">  
-      <div class="card mt-4">
-        <div class="card-body">
-          <h2 class="card-title">Playlist (so far)</h2>
+{% extends "music_base.html" %}
 
-          <div class="mb-3">
-            {% if shuffle_mode %}
-              <a class="btn btn-success" href="{{ url_for('toggle_shuffle') }}">Shuffle: ON</a>
-              <a class="btn btn-outline-secondary" href="{{ url_for('vp') }}">Reshuffle</a>
-            {% else %}
-              <a class="btn btn-outline-primary" href="{{ url_for('toggle_shuffle') }}">Shuffle: OFF</a>
-            {% endif %}
-          </div>
+{% block title %}My Playlist{% endblock %}
 
-          <ul class="list-group">
-            {% for item in playlist %}
-              <li class="list-group-item">{{ item.song }}</li>
-            {% endfor %}
-          </ul>
-        </div>
-        <div class="card-footer">
-          <a href="{{ url_for('index') }}" class="card-link">Take me home</a>
-        </div>
-      </div>
+{% block content %}
+
+<h1 class="fw-bold">My Playlist</h1>
+
+<p class="text-secondary">
+    {{ playlist|length }} songs in your playlist
+</p>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+
+    {% if shuffle_mode %}
+
+        <a class="btn btn-success"
+           href="{{ url_for('toggle_shuffle') }}">
+            Shuffle: ON
+        </a>
+
+        <a class="btn btn-outline-light"
+           href="{{ url_for('vp') }}">
+            Reshuffle
+        </a>
+
+    {% else %}
+
+        <a class="btn btn-outline-success"
+           href="{{ url_for('toggle_shuffle') }}">
+            Shuffle: OFF
+        </a>
+
+    {% endif %}
+
+    <a class="btn btn-outline-light"
+       href="{{ url_for('index') }}">
+        Manage Playlist
+    </a>
+
+</div>
+
+<div class="card bg-black">
+    <div class="card-body p-4">
+
+        {% if playlist %}
+
+            <table class="table table-dark table-hover mb-0">
+
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Song Title</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in playlist %}
+
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td>{{ item.song }}</td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        {% else %}
+
+            <div class="text-center py-4">
+
+                <h4>Your playlist is empty</h4>
+
+                <p class="text-secondary">
+                    Add a song to get started.
+                </p>
+
+                <a href="{{ url_for('index') }}"
+                   class="btn btn-success">
+                    Add Songs
+                </a>
+
+            </div>
+
+        {% endif %}
+
     </div>
-</body>
-</html>
+</div>
+
+{% endblock %}
