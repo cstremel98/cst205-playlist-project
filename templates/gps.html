@@ -6,9 +6,22 @@
 
 <h1 class="fw-bold mb-3">Nearby Artists</h1>
 
+<div class="mb-3" style="max-width: 180px;">
+    <label for="radius-miles" class="form-label">
+        Search radius (miles)
+    </label>
+    <input
+        id="radius-miles"
+        class="form-control"
+        type="number"
+        min="1"
+        max="500"
+        value="50"
+    >
+</div>
 
 <button id="find-nearby" class="btn btn-success">
-    Use My Location
+    Generate Nearby Playlist
 </button>
 
 <div id="loading-state" class="mt-3" hidden>
@@ -33,12 +46,134 @@ const loadingState = document.getElementById("loading-state");
 const locationImage = document.getElementById("location-image");
 const status = document.getElementById("status");
 const resultsContainer = document.getElementById("artist-results");
+const radiusInput = document.getElementById("radius-miles");
 
 const loadingImage =
     "https://media.tenor.com/IVh7YxGaB_4AAAAe/nerd-emoji.png";
 
 const successImage =
     "https://i.pinimg.com/736x/7d/13/9a/7d139a3ed749e7e4d97d5cb2d5a91d86.jpg";
+
+function addTextElement(parent, tagName, text, className) {
+    const element = document.createElement(tagName);
+    element.textContent = text;
+
+    if (className) {
+        element.className = className;
+    }
+
+    parent.appendChild(element);
+    return element;
+}
+
+async function addSong(buttonElement, track) {
+    buttonElement.disabled = true;
+
+    const response = await fetch(
+        "{{ url_for('api_add_song') }}",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                artist_name: track.artist_name,
+                track_name: track.track_name
+            })
+        }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.error || "Unable to add song.");
+    }
+
+    buttonElement.textContent = "Added";
+}
+
+function renderArtists(artists) {
+    resultsContainer.innerHTML = "";
+
+    if (artists.length === 0) {
+        resultsContainer.innerHTML =
+            "<p>No artists were found within the selected radius.</p>";
+        return;
+    }
+
+    artists.forEach((artist) => {
+        const column = document.createElement("div");
+        column.className = "col-lg-6";
+
+        const card = document.createElement("div");
+        card.className = "card bg-black h-100";
+
+        const cardBody = document.createElement("div");
+        cardBody.className = "card-body";
+
+        addTextElement(cardBody, "h3", artist.name, "h5");
+        addTextElement(
+            cardBody,
+            "p",
+            `${artist.area} · ${artist.distance_miles} miles away`,
+            "text-secondary"
+        );
+
+        artist.tracks.forEach((track) => {
+            const trackRow = document.createElement("div");
+            trackRow.className = "d-flex align-items-center gap-3 mb-3";
+
+            if (track.artwork_url) {
+                const artwork = document.createElement("img");
+                artwork.src = track.artwork_url;
+                artwork.width = 64;
+                artwork.height = 64;
+                artwork.alt = `${track.track_name} artwork`;
+                artwork.className = "rounded";
+                trackRow.appendChild(artwork);
+            }
+
+            const details = document.createElement("div");
+            details.className = "flex-grow-1";
+
+            const trackLink = document.createElement("a");
+            trackLink.textContent = track.track_name;
+            trackLink.href = track.track_url || "#";
+            trackLink.target = "_blank";
+            trackLink.rel = "noopener noreferrer";
+            trackLink.className = "text-light text-decoration-none fw-bold";
+            details.appendChild(trackLink);
+
+            addTextElement(
+                details,
+                "div",
+                track.collection_name || "",
+                "small text-secondary"
+            );
+
+            trackRow.appendChild(details);
+
+            const addButton = document.createElement("button");
+            addButton.textContent = "Add";
+            addButton.className = "btn btn-outline-success btn-sm";
+            addButton.addEventListener("click", async () => {
+                try {
+                    await addSong(addButton, track);
+                } catch (error) {
+                    addButton.disabled = false;
+                    status.textContent = error.message;
+                }
+            });
+
+            trackRow.appendChild(addButton);
+            cardBody.appendChild(trackRow);
+        });
+
+        card.appendChild(cardBody);
+        column.appendChild(card);
+        resultsContainer.appendChild(column);
+    });
+}
 
 button.addEventListener("click", () => {
     if (!navigator.geolocation) {
@@ -50,6 +185,14 @@ button.addEventListener("click", () => {
     button.disabled = true;
     status.textContent = "";
     resultsContainer.innerHTML = "";
+
+    const radiusMiles = Number(radiusInput.value);
+
+    if (!Number.isFinite(radiusMiles) || radiusMiles < 1) {
+        status.textContent = "Enter a valid search radius.";
+        button.disabled = false;
+        return;
+    }
 
     locationImage.src = loadingImage;
     locationImage.alt = "Requesting location";
@@ -67,7 +210,8 @@ button.addEventListener("click", () => {
                         },
                         body: JSON.stringify({
                             latitude: position.coords.latitude,
-                            longitude: position.coords.longitude
+                            longitude: position.coords.longitude,
+                            radius_miles: radiusMiles
                         })
                     }
                 );
@@ -76,23 +220,20 @@ button.addEventListener("click", () => {
 
                 if (!response.ok) {
                     throw new Error(
-                        data.error || "Location request failed."
+                        data.error || "Playlist generation failed."
                     );
                 }
 
                 locationImage.src = successImage;
                 locationImage.alt = "Location found";
 
+                const areaName = data.area.city || "your area";
                 status.textContent =
-                    `Location received: ` +
-                    `${data.latitude.toFixed(4)}, ` +
-                    `${data.longitude.toFixed(4)}`;
+                    `Found artists near ${areaName}. ` +
+                    `Search radius: ${data.radius_miles} miles. ` +
+                    "Choose songs to add to your playlist.";
 
-                if (data.artists.length === 0) {
-                    resultsContainer.innerHTML =
-                        "<p>...</p>";
-                }
-
+                renderArtists(data.artists);
             } catch (error) {
                 loadingState.hidden = true;
                 status.textContent = error.message;
@@ -105,6 +246,11 @@ button.addEventListener("click", () => {
             status.textContent =
                 "Location permission was denied or unavailable.";
             button.disabled = false;
+        },
+        {
+            enableHighAccuracy: false,
+            timeout: 10000,
+            maximumAge: 0
         }
     );
 });

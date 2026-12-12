@@ -1,18 +1,15 @@
+import os
+import pickle
 import random
-from flask import Flask, render_template, redirect, url_for, request, jsonify
 from datetime import datetime
 from urllib.parse import quote
 
 import requests
-from flask import Flask, render_template, redirect, url_for, request
+from flask import Flask, jsonify, redirect, render_template, request, url_for
 from flask_bootstrap import Bootstrap5
 from flask_wtf import FlaskForm
 from wtforms import StringField, SubmitField
 from wtforms.validators import DataRequired
-import random
-
-import os
-import pickle
 from geopy.geocoders import Nominatim
 from geopy.extra.rate_limiter import RateLimiter
 from geopy.distance import geodesic
@@ -40,6 +37,11 @@ geocoder = Nominatim(
 
 geocode_request = RateLimiter(
     geocoder.geocode,
+    min_delay_seconds=1
+)
+
+reverse_geocode_request = RateLimiter(
+    geocoder.reverse,
     min_delay_seconds=1
 )
 
@@ -119,6 +121,90 @@ def calculate_distance_miles(
         geodesic(user_point, artist_point).miles,
         1
     )
+
+
+def get_user_area(latitude, longitude):
+    location = reverse_geocode_request(
+        (latitude, longitude),
+        exactly_one=True,
+        language="en"
+    )
+
+    if location is None:
+        return None
+
+    address = location.raw.get("address", {})
+    city = (
+        address.get("city")
+        or address.get("town")
+        or address.get("village")
+        or address.get("municipality")
+    )
+
+    return {
+        "city": city,
+        "state": address.get("state"),
+        "country": address.get("country")
+    }
+
+
+def search_musicbrainz_artists(area_names):
+    area_queries = []
+
+    for area_name in area_names:
+        if area_name:
+            area_queries.append(
+                f'(area:"{area_name}" '
+                f'OR beginarea:"{area_name}")'
+            )
+
+    if not area_queries:
+        return []
+
+    response = requests.get(
+        "https://musicbrainz.org/ws/2/artist",
+        params={
+            "query": " OR ".join(area_queries),
+            "fmt": "json",
+            "limit": 25
+        },
+        headers=MUSICBRAINZ_HEADERS,
+        timeout=10
+    )
+    response.raise_for_status()
+    return response.json().get("artists", [])
+
+
+def search_itunes_artist_tracks(artist_name, limit=5):
+    response = requests.get(
+        "https://itunes.apple.com/search",
+        params={
+            "term": artist_name,
+            "media": "music",
+            "entity": "song",
+            "attribute": "artistTerm",
+            "limit": limit,
+            "country": "US"
+        },
+        timeout=10
+    )
+    response.raise_for_status()
+
+    tracks = []
+
+    for track in response.json().get("results", []):
+        if track.get("artistName", "").casefold() != artist_name.casefold():
+            continue
+
+        tracks.append({
+            "artist_name": track.get("artistName"),
+            "track_name": track.get("trackName"),
+            "collection_name": track.get("collectionName"),
+            "artwork_url": track.get("artworkUrl100"),
+            "track_url": track.get("trackViewUrl")
+        })
+
+    return tracks
 # ============================================================================
 
 class Playlist(FlaskForm):
@@ -282,6 +368,7 @@ def discover():
 def gps():
     return render_template("gps.html")
 
+
 @app.post("/api/nearby-artists")
 def api_nearby_artists():
     data = request.get_json(silent=True) or {}
@@ -289,9 +376,10 @@ def api_nearby_artists():
     try:
         latitude = float(data["latitude"])
         longitude = float(data["longitude"])
+        radius_miles = float(data.get("radius_miles", RADIUS_MILES))
     except (KeyError, TypeError, ValueError):
         return jsonify({
-            "error": "Valid latitude and longitude are required."
+            "error": "Valid location and radius are required."
         }), 400
 
     if not -90 <= latitude <= 90:
@@ -300,72 +388,40 @@ def api_nearby_artists():
     if not -180 <= longitude <= 180:
         return jsonify({"error": "Invalid longitude."}), 400
 
-    # Artist lookup will be added next.
-    artists = []
-
-    return jsonify({
-        "latitude": latitude,
-        "longitude": longitude,
-        "radius_miles": 50,
-        "artists": artists
-    })
-
-@app.route("/api/artist-search")
-def artist_search():
-    artist_name = request.args.get("name", "").strip()
-    user_latitude = request.args.get("lat", type=float)
-    user_longitude = request.args.get("lon", type=float)
-
-    if not artist_name:
+    if not 1 <= radius_miles <= 500:
         return jsonify({
-            "error": "Artist name is required."
+            "error": "Radius must be between 1 and 500 miles."
         }), 400
-
-    if (
-        (user_latitude is None and user_longitude is not None)
-        or
-        (user_latitude is not None and user_longitude is None)
-    ):
-        return jsonify({
-            "error": "Both latitude and longitude are required."
-        }), 400
-
-    if user_latitude is not None:
-        if not -90 <= user_latitude <= 90:
-            return jsonify({"error": "Invalid latitude."}), 400
-
-        if not -180 <= user_longitude <= 180:
-            return jsonify({"error": "Invalid longitude."}), 400
 
     try:
-        response = requests.get(
-            "https://musicbrainz.org/ws/2/artist",
-            params={
-                "query": f'artist:"{artist_name}"',
-                "fmt": "json",
-                "limit": 5
-            },
-            headers=MUSICBRAINZ_HEADERS,
-            timeout=10
-        )
+        user_area = get_user_area(latitude, longitude)
 
-        response.raise_for_status()
+        if not user_area or not user_area.get("city"):
+            return jsonify({
+                "error": "Unable to determine your nearby city."
+            }), 502
+
+        candidates = search_musicbrainz_artists([
+            user_area.get("city"),
+            user_area.get("state")
+        ])
 
         artists = []
+        seen_ids = set()
 
-        for artist in response.json().get("artists", []):
+        for artist in candidates:
             artist_type = artist.get("type")
-            returned_name = artist.get("name", "")
+            artist_id = artist.get("id")
+            artist_name = artist.get("name", "")
 
             if artist_type not in {"Person", "Group"}:
                 continue
 
-            if returned_name.casefold() != artist_name.casefold():
+            if not artist_id or artist_id in seen_ids:
                 continue
 
             area = artist.get("area") or {}
             begin_area = artist.get("begin-area") or {}
-
             area_name = (
                 begin_area.get("name")
                 or area.get("name")
@@ -380,65 +436,67 @@ def artist_search():
                 continue
 
             distance_miles = calculate_distance_miles(
-                user_latitude,
-                user_longitude,
+                latitude,
+                longitude,
                 coordinates
             )
 
+            if distance_miles is None or distance_miles > radius_miles:
+                continue
+
+            tracks = search_itunes_artist_tracks(artist_name)
+
             artists.append({
-                "name": returned_name,
+                "name": artist_name,
                 "type": artist_type,
-                "musicbrainz_id": artist.get("id"),
+                "musicbrainz_id": artist_id,
                 "area": area_name,
                 "coordinates": coordinates,
                 "distance_miles": distance_miles,
-                "within_radius": distance_miles <= RADIUS_MILES
+                "tracks": tracks
             })
 
+            seen_ids.add(artist_id)
 
         return jsonify({
-            "query": artist_name,
-            "radius_miles": RADIUS_MILES,
+            "latitude": latitude,
+            "longitude": longitude,
+            "area": user_area,
+            "radius_miles": radius_miles,
+            "candidate_count": len(candidates),
             "artists": artists
         })
 
     except requests.RequestException as error:
-        print("MusicBrainz error:", repr(error), flush=True)
+        print("Nearby artist request error:", repr(error), flush=True)
 
         return jsonify({
-            "error": "Unable to reach MusicBrainz."
+            "error": "Unable to reach a music service."
         }), 502
 
     except Exception as error:
-        print("Artist search error:", repr(error), flush=True)
+        print("Nearby artist error:", repr(error), flush=True)
 
         return jsonify({
-            "error": "Unable to calculate artist distance."
+            "error": "Unable to generate a nearby playlist."
         }), 502
 
-def geocode_api():
-    place_name = request.args.get("place", "").strip()
 
-    if not place_name:
+@app.post("/api/add-song")
+def api_add_song():
+    data = request.get_json(silent=True) or {}
+    artist_name = data.get("artist_name", "").strip()
+    track_name = data.get("track_name", "").strip()
+
+    if not artist_name or not track_name:
         return jsonify({
-            "error": "Place is required."
+            "error": "Artist name and track name are required."
         }), 400
 
-    try:
-        coordinates = geocode_artist_area(place_name)
-    except Exception as error:
-        print("Geocoding error:", repr(error), flush=True)
-
-        return jsonify({
-            "error": "Unable to geocode this place."
-        }), 502
-
-    if coordinates is None:
-        return jsonify({
-            "error": "Place could not be found."
-        }), 404
+    song = f"{artist_name} - {track_name}"
+    store_song(song)
 
     return jsonify({
-        "place": place_name,
-        "coordinates": coordinates
+        "success": True,
+        "song": song
     })
