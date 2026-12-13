@@ -1,6 +1,7 @@
 import os
 import pickle
 import random
+import time
 from datetime import datetime
 from urllib.parse import quote
 
@@ -30,6 +31,9 @@ MUSICBRAINZ_HEADERS = {
 }
 
 LOCATION_CACHE = "artist_locations.pkl"
+MUSICBRAINZ_CACHE = "musicbrainz_artists.pkl"
+MUSICBRAINZ_MIN_INTERVAL = 1.1
+last_musicbrainz_request = 0.0
 
 geocoder = Nominatim(
     user_agent="Soundroom (cstremel@csumb.edu)",
@@ -65,6 +69,29 @@ def load_location_cache():
 
 def save_location_cache(cache):
     with open(LOCATION_CACHE, "wb") as file:
+        pickle.dump(cache, file)
+
+
+def load_musicbrainz_cache():
+    if not os.path.exists(MUSICBRAINZ_CACHE):
+        return {}
+
+    try:
+        with open(MUSICBRAINZ_CACHE, "rb") as file:
+            cache = pickle.load(file)
+
+        return cache if isinstance(cache, dict) else {}
+
+    except (
+        EOFError,
+        pickle.UnpicklingError,
+        AttributeError
+    ):
+        return {}
+
+
+def save_musicbrainz_cache(cache):
+    with open(MUSICBRAINZ_CACHE, "wb") as file:
         pickle.dump(cache, file)
 
 
@@ -139,16 +166,37 @@ def get_user_area(latitude, longitude):
         or address.get("town")
         or address.get("village")
         or address.get("municipality")
+        or address.get("city_district")
+        or address.get("suburb")
+        or address.get("county")
+        or address.get("state_district")
+        or address.get("state")
     )
 
     return {
         "city": city,
+        "county": address.get("county"),
         "state": address.get("state"),
-        "country": address.get("country")
+        "country": address.get("country"),
+        "display_name": location.address
     }
 
 
 def search_musicbrainz_artists(area_names):
+    global last_musicbrainz_request
+
+    area_names = sorted({
+        area_name.strip()
+        for area_name in area_names
+        if area_name and area_name.strip()
+    })
+
+    cache_key = "|".join(area_names).casefold()
+    cache = load_musicbrainz_cache()
+
+    if cache_key in cache:
+        return cache[cache_key]
+
     area_queries = []
 
     for area_name in area_names:
@@ -161,18 +209,40 @@ def search_musicbrainz_artists(area_names):
     if not area_queries:
         return []
 
-    response = requests.get(
-        "https://musicbrainz.org/ws/2/artist",
-        params={
-            "query": " OR ".join(area_queries),
-            "fmt": "json",
-            "limit": 25
-        },
-        headers=MUSICBRAINZ_HEADERS,
-        timeout=10
-    )
-    response.raise_for_status()
-    return response.json().get("artists", [])
+    params = {
+        "query": " OR ".join(area_queries),
+        "fmt": "json",
+        "limit": 25
+    }
+
+    for attempt in range(3):
+        elapsed = time.monotonic() - last_musicbrainz_request
+        wait_time = MUSICBRAINZ_MIN_INTERVAL - elapsed
+
+        if wait_time > 0:
+            time.sleep(wait_time)
+
+        response = requests.get(
+            "https://musicbrainz.org/ws/2/artist",
+            params=params,
+            headers=MUSICBRAINZ_HEADERS,
+            timeout=10
+        )
+        last_musicbrainz_request = time.monotonic()
+
+        if response.status_code in {429, 503}:
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+                continue
+
+        response.raise_for_status()
+
+        artists = response.json().get("artists", [])
+        cache[cache_key] = artists
+        save_musicbrainz_cache(cache)
+        return artists
+
+    return []
 
 
 def search_itunes_artist_tracks(artist_name, limit=5):
@@ -398,11 +468,12 @@ def api_nearby_artists():
 
         if not user_area or not user_area.get("city"):
             return jsonify({
-                "error": "Unable to determine your nearby city."
+                "error": "Unable to determine a nearby search area."
             }), 502
 
         candidates = search_musicbrainz_artists([
             user_area.get("city"),
+            user_area.get("county"),
             user_area.get("state")
         ])
 
@@ -441,10 +512,14 @@ def api_nearby_artists():
                 coordinates
             )
 
+            # Exclude outside of chosen distance
             if distance_miles is None or distance_miles > radius_miles:
                 continue
 
+            # Exclude artists which show up in MusicBrainz, but not in iTunes.
             tracks = search_itunes_artist_tracks(artist_name)
+            if not tracks:
+                continue
 
             artists.append({
                 "name": artist_name,
@@ -466,6 +541,24 @@ def api_nearby_artists():
             "candidate_count": len(candidates),
             "artists": artists
         })
+
+    except requests.HTTPError as error:
+        if error.response is not None and error.response.status_code in {
+            429,
+            503
+        }:
+            return jsonify({
+                "error": (
+                    "MusicBrainz is temporarily busy. "
+                    "Please wait a moment and try again."
+                )
+            }), 503
+
+        print("Nearby artist HTTP error:", repr(error), flush=True)
+
+        return jsonify({
+            "error": "A music service request failed."
+        }), 502
 
     except requests.RequestException as error:
         print("Nearby artist request error:", repr(error), flush=True)
