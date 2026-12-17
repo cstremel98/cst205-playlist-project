@@ -2,26 +2,22 @@ import os
 import pickle
 import random
 import time
+import requests
 from datetime import datetime
 from urllib.parse import quote
 
-import requests
 from flask import Flask, jsonify, redirect, render_template, request, url_for
 from flask_bootstrap import Bootstrap5
 from flask_wtf import FlaskForm
 from wtforms import StringField, SubmitField
 from wtforms.validators import DataRequired
+
 from geopy.geocoders import Nominatim
 from geopy.extra.rate_limiter import RateLimiter
 from geopy.distance import geodesic
 
 app = Flask(__name__)
-
-# For classroom demonstration only.
-# In real applications, use a securely generated secret key
-# and keep it out of source control.
 app.config['SECRET_KEY'] = 'csumb-otter'
-
 bootstrap = Bootstrap5(app)
 
 # === GPS ====================================================================
@@ -30,8 +26,11 @@ MUSICBRAINZ_HEADERS = {
     "Accept": "application/json"
 }
 
-LOCATION_CACHE = "artist_locations.pkl"
-MUSICBRAINZ_CACHE = "musicbrainz_artists.pkl"
+LOCATION_CACHE = "locations.pkl"
+MUSICBRAINZ_CACHE = "musicbrainz.pkl"
+PLAYLIST_CACHE = "playlist.pkl"
+
+# Adhere to MusicBrainz request rate
 MUSICBRAINZ_MIN_INTERVAL = 1.1
 last_musicbrainz_request = 0.0
 
@@ -71,7 +70,6 @@ def save_location_cache(cache):
     with open(LOCATION_CACHE, "wb") as file:
         pickle.dump(cache, file)
 
-
 def load_musicbrainz_cache():
     if not os.path.exists(MUSICBRAINZ_CACHE):
         return {}
@@ -94,6 +92,28 @@ def save_musicbrainz_cache(cache):
     with open(MUSICBRAINZ_CACHE, "wb") as file:
         pickle.dump(cache, file)
 
+
+def load_playlist_cache():
+    if not os.path.exists(PLAYLIST_CACHE):
+        return []
+
+    try:
+        with open(PLAYLIST_CACHE, "rb") as file:
+            cache = pickle.load(file)
+
+        return cache if isinstance(cache, list) else []
+
+    except (
+        EOFError,
+        pickle.UnpicklingError,
+        AttributeError
+    ):
+        return []
+
+
+def save_playlist_cache():
+    with open(PLAYLIST_CACHE, "wb") as file:
+        pickle.dump(playlist, file)
 
 def geocode_artist_area(place_name):
     if not place_name:
@@ -123,8 +143,7 @@ def geocode_artist_area(place_name):
 
     return coordinates
 
-RADIUS_MILES = 50
-
+RADIUS_MILES = 100
 
 def calculate_distance_miles(
     user_latitude,
@@ -285,7 +304,7 @@ class Playlist(FlaskForm):
     submit_add = SubmitField("Add Song")
     submit_remove = SubmitField("Remove Song")
 
-playlist = []
+playlist = load_playlist_cache()
 shuffle_mode = False
 
 def store_song(my_song):
@@ -301,10 +320,13 @@ def store_song(my_song):
         date = datetime.today()
     ))
 
+    save_playlist_cache()
+
 def remove_song(my_song):
     for item in playlist:
         if item["song"] == my_song:
             playlist.remove(item)
+            save_playlist_cache()
             return
     print(f"{my_song} not found.")
 
@@ -512,14 +534,10 @@ def api_nearby_artists():
                 coordinates
             )
 
-            # Exclude outside of chosen distance
             if distance_miles is None or distance_miles > radius_miles:
                 continue
 
-            # Exclude artists which show up in MusicBrainz, but not in iTunes.
             tracks = search_itunes_artist_tracks(artist_name)
-            if not tracks:
-                continue
 
             artists.append({
                 "name": artist_name,
