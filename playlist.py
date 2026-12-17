@@ -1,16 +1,23 @@
+import csv
 import os
 import pickle
 import random
 import time
 import requests
 from datetime import datetime
+from io import StringIO
 from urllib.parse import quote
 
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Flask,
+    Response,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for
+)
 from flask_bootstrap import Bootstrap5
-from flask_wtf import FlaskForm
-from wtforms import StringField, SubmitField
-from wtforms.validators import DataRequired
 
 from geopy.geocoders import Nominatim
 from geopy.extra.rate_limiter import RateLimiter
@@ -194,7 +201,6 @@ def search_musicbrainz_artists(area_names):
 
 
 # ============================================================================
-
 # === CACHING ================================================================
 LOCATION_CACHE = "locations.pkl"
 MUSICBRAINZ_CACHE = "musicbrainz.pkl"
@@ -330,14 +336,6 @@ def search_itunes_artist_tracks(artist_name, limit=5):
 
 
 # ============================================================================
-
-class Playlist(FlaskForm):
-    title = StringField(
-        'Song',
-        validators=[DataRequired()]
-    )
-    submit_add = SubmitField("Add Song")
-    submit_remove = SubmitField("Remove Song")
 
 playlist = load_playlist()
 playlist_title = load_playlist_title()
@@ -504,16 +502,9 @@ def lyrics():
     return render_template("lyrics.html", artist=artist, title=title, lyrics=lyrics_text, error=error)
 
 
-@app.route('/', methods=['GET', 'POST'])
+@app.route('/')
 def index():
-    form = Playlist()
-    if form.validate_on_submit():
-        if form.submit_add.data:
-            store_song(form.title.data)
-        if form.submit_remove.data:
-            remove_song(form.title.data)
-        return redirect(url_for('vp'))
-    return render_template('index.html', form=form)
+    return render_template('index.html')
 
 @app.post('/api/playlist-title')
 def update_title():
@@ -537,6 +528,16 @@ def update_title():
         "title": new_title
     })
 
+
+@app.post('/remove-song')
+def remove_song_from_playlist():
+    song = request.form.get("song", "").strip()
+
+    if song:
+        remove_song(song)
+
+    return redirect(url_for("vp"))
+
 @app.route('/view_playlist')
 def vp():
     update_metadata()
@@ -545,6 +546,44 @@ def vp():
     if shuffle_mode:
         random.shuffle(songs)
     return render_template('vp.html', playlist=songs, shuffle_mode=shuffle_mode, playlist_title = load_playlist_title())
+
+
+@app.route('/export/playlist.csv')
+def export_playlist_csv():
+    output = StringIO()
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "Artist",
+        "Song",
+        "Album",
+        "iTunes URL"
+    ])
+
+    for item in playlist:
+        parts = item["song"].split(" - ", 1)
+
+        if len(parts) == 2:
+            artist_name, song_title = parts
+        else:
+            artist_name = ""
+            song_title = item["song"]
+
+        writer.writerow([
+            artist_name,
+            song_title,
+            item.get("collection_name", ""),
+            item.get("track_url", "")
+        ])
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition":
+                "attachment; filename=playlist.csv"
+        }
+    )
 
 @app.route('/toggle_shuffle')
 def toggle_shuffle():
@@ -561,12 +600,19 @@ def searching():
     if term:
         try:
             results = search_itunes(term, 20)
+
             if not results:
                 error = "No songs found."
+
         except requests.RequestException:
             error = "Error fetching search results."
 
-    return render_template("searching.html", term=term, results=results, error=error)
+    return render_template(
+        'searching.html',
+        term=term,
+        results=results,
+        error=error
+    )
 
 @app.route("/track")
 def track_details():
@@ -724,6 +770,7 @@ def api_nearby_artists():
             return jsonify({
                 "error": (
                     "MusicBrainz is temporarily busy. "
+                    "Please wait a moment and try again."
                 )
             }), 503
 
@@ -741,7 +788,12 @@ def api_nearby_artists():
         }), 502
 
     except Exception as error:
-        print("Nearby artist error.", repr(error), flush=True)
+        print("Nearby artist error:", repr(error), flush=True)
+
+        return jsonify({
+            "error": "Unable to generate a nearby playlist."
+        }), 502
+
 
 @app.post("/api/add-song")
 def api_add_song():

@@ -4,91 +4,71 @@
 
 {% block content %}
 
-<div class="row g-4">
+<div class="mb-5">
+    <h1 class="display-5 fw-bold">Your Music Library</h1>
+    <p class="text-secondary">
+        Manage your playlist and explore music.
+    </p>
+</div>
 
-    <div class="col-lg-7">
+<div class="card bg-black rounded-3 mb-4">
+    <div class="card-body p-4">
 
-        <div class="card bg-black rounded-3">
-            <div class="card-body p-4">
+        <h3 class="mb-4">Search iTunes</h3>
 
-                <h3 class="mb-4">Manage Playlist</h3>
+        <form method="get" action="{{ url_for('searching') }}">
 
-                <form method="post">
+            <label for="q" class="form-label">Song or Artist</label>
 
-                    {{ form.hidden_tag() }}
+            <div class="input-group">
 
-                    <div class="mb-3">
+                <input id="q"
+                       name="q"
+                       class="form-control"
+                       placeholder="Search music..."
+                       required>
 
-                        {{ form.title.label(class="form-label") }}
-
-                        {{ form.title(
-                            class="form-control",
-                            placeholder="Enter a song title"
-                        ) }}
-
-                        {% for error in form.title.errors %}
-                            <div class="text-danger">{{ error }}</div>
-                        {% endfor %}
-
-                    </div>
-
-                    {{ form.submit_add(class="btn btn-success") }}
-                    {{ form.submit_remove(class="btn btn-outline-light") }}
-
-                </form>
-
-                <hr>
-
-                <a href="{{ url_for('vp') }}"
-                   class="btn btn-outline-success">
-                    View Playlist
-                </a>
-
-                <a href="{{ url_for('gps') }}"
-                   class="btn btn-outline-success">
-                    Nearby Artists 
-                </a>
-
-
-
-
+                <button type="submit" class="btn btn-success">
+                    Search
+                </button>
 
             </div>
+
+        </form>
+
+    </div>
+</div>
+
+<div class="card bg-black rounded-3">
+    <div class="card-body p-4">
+
+        <h3 class="mb-4">Music Menu</h3>
+
+        <div class="d-grid gap-3">
+
+            <a href="{{ url_for('vp') }}"
+               class="btn btn-outline-success">
+                Manage Playlist
+            </a>
+
+            <a href="{{ url_for('gps') }}"
+               class="btn btn-outline-light">
+                Nearby Artists
+            </a>
+
+            <a href="{{ url_for('discover') }}"
+               class="btn btn-outline-light">
+                Discover Artists
+            </a>
+
+            <a href="{{ url_for('lyrics') }}"
+               class="btn btn-outline-light">
+                Find Lyrics
+            </a>
+
         </div>
 
     </div>
-
-    <div class="col-lg-5">
-
-        <div class="card bg-black rounded-3">
-            <div class="card-body p-4">
-
-                <h3 class="mb-4">Explore Music</h3>
-
-                <div class="d-grid gap-3">
-
-                    <a href="{{ url_for('searching') }}"
-                       class="btn btn-outline-light">
-                        Search Music
-                    </a>
-
-                    <a href="{{ url_for('discover') }}"
-                       class="btn btn-outline-light">
-                        Discover Music
-                    </a>
-
-                    <a href="{{ url_for('lyrics') }}"
-                       class="btn btn-outline-light">
-                        Find Lyrics
-                    </a>
-
-                </div>
-
-            </div>
-        </div>
-
-    </div>
-
 </div>
 
 {% endblock %}

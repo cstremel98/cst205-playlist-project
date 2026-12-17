@@ -75,6 +75,17 @@
 
                 {% endif %}
 
+                {% if track %}
+
+                    <button type="button"
+                            class="btn btn-success add-song-btn"
+                            data-artist="{{ artist }}"
+                            data-track="{{ title }}">
+                        Add to Playlist
+                    </button>
+
+                {% endif %}
+
                 <a class="btn btn-success"
                    href="{{ url_for('lyrics', artist=artist, title=title) }}">
                     Search for Lyrics

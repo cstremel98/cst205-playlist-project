@@ -43,6 +43,11 @@
         Manage Playlist
     </a>
 
+    <a class="btn btn-outline-light"
+       href="{{ url_for('export_playlist_csv') }}">
+        Export CSV
+    </a>
+
 </div>
 
 <div class="card bg-black">
@@ -99,36 +104,64 @@
 
                             <td class="text-end align-middle">
 
-                                {% if parts|length == 2 %}
+                                <div class="d-flex flex-wrap
+                                            justify-content-end gap-2">
 
-                                    <a
-                                        class="btn btn-outline-success btn-sm
-                                               d-inline-flex align-items-center
-                                               justify-content-center"
-                                        href="{{ url_for(
-                                            'lyrics',
-                                            artist=parts[0],
-                                            title=parts[1]
+                                    {% if parts|length == 2 %}
+
+                                        <a
+                                            class="btn btn-outline-success btn-sm
+                                                   d-inline-flex align-items-center
+                                                   justify-content-center"
+                                            href="{{ url_for(
+                                                'lyrics',
+                                                artist=parts[0],
+                                                title=parts[1]
+                                            ) }}"
+                                        >
+                                            Lyrics
+                                        </a>
+
+                                    {% else %}
+
+                                        <a
+                                            class="btn btn-outline-success btn-sm
+                                                   d-inline-flex align-items-center
+                                                   justify-content-center"
+                                            href="{{ url_for(
+                                                'lyrics',
+                                                title=item.song
+                                            ) }}"
+                                        >
+                                            Lyrics
+                                        </a>
+
+                                    {% endif %}
+
+                                    <form
+                                        method="post"
+                                        action="{{ url_for(
+                                            'remove_song_from_playlist'
                                         ) }}"
+                                        class="d-inline"
                                     >
-                                        Lyrics
-                                    </a>
+                                        <input
+                                            type="hidden"
+                                            name="song"
+                                            value="{{ item.song }}"
+                                        >
 
-                                {% else %}
+                                        <button
+                                            type="submit"
+                                            class="btn btn-outline-danger btn-sm
+                                                   d-inline-flex align-items-center
+                                                   justify-content-center"
+                                        >
+                                            Remove
+                                        </button>
+                                    </form>
 
-                                    <a
-                                        class="btn btn-outline-success btn-sm
-                                               d-inline-flex align-items-center
-                                               justify-content-center"
-                                        href="{{ url_for(
-                                            'lyrics',
-                                            title=item.song
-                                        ) }}"
-                                    >
-                                        Lyrics
-                                    </a>
-
-                                {% endif %}
+                                </div>
 
                             </td>
                         </tr>
@@ -146,12 +179,12 @@
                 <h4>Your playlist is empty</h4>
 
                 <p class="text-secondary">
-                    Add a song to get started.
+                    Search for music to get started.
                 </p>
 
                 <a href="{{ url_for('index') }}"
                    class="btn btn-success">
-                    Add Songs
+                    Search Music
                 </a>
 
             </div>
