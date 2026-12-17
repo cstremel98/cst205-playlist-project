@@ -26,10 +26,6 @@ MUSICBRAINZ_HEADERS = {
     "Accept": "application/json"
 }
 
-LOCATION_CACHE = "locations.pkl"
-MUSICBRAINZ_CACHE = "musicbrainz.pkl"
-PLAYLIST_CACHE = "playlist.pkl"
-
 # Adhere to MusicBrainz request rate
 MUSICBRAINZ_MIN_INTERVAL = 1.1
 last_musicbrainz_request = 0.0
@@ -47,73 +43,6 @@ reverse_geocode_request = RateLimiter(
     geocoder.reverse,
     min_delay_seconds=1
 )
-
-def load_location_cache():
-    if not os.path.exists(LOCATION_CACHE):
-        return {}
-
-    try:
-        with open(LOCATION_CACHE, "rb") as file:
-            cache = pickle.load(file)
-
-        return cache if isinstance(cache, dict) else {}
-
-    except (
-        EOFError,
-        pickle.UnpicklingError,
-        AttributeError
-    ):
-        return {}
-
-
-def save_location_cache(cache):
-    with open(LOCATION_CACHE, "wb") as file:
-        pickle.dump(cache, file)
-
-def load_musicbrainz_cache():
-    if not os.path.exists(MUSICBRAINZ_CACHE):
-        return {}
-
-    try:
-        with open(MUSICBRAINZ_CACHE, "rb") as file:
-            cache = pickle.load(file)
-
-        return cache if isinstance(cache, dict) else {}
-
-    except (
-        EOFError,
-        pickle.UnpicklingError,
-        AttributeError
-    ):
-        return {}
-
-
-def save_musicbrainz_cache(cache):
-    with open(MUSICBRAINZ_CACHE, "wb") as file:
-        pickle.dump(cache, file)
-
-
-def load_playlist_cache():
-    if not os.path.exists(PLAYLIST_CACHE):
-        return []
-
-    try:
-        with open(PLAYLIST_CACHE, "rb") as file:
-            cache = pickle.load(file)
-
-        return cache if isinstance(cache, list) else []
-
-    except (
-        EOFError,
-        pickle.UnpicklingError,
-        AttributeError
-    ):
-        return []
-
-
-def save_playlist_cache():
-    with open(PLAYLIST_CACHE, "wb") as file:
-        pickle.dump(playlist, file)
 
 def geocode_artist_area(place_name):
     if not place_name:
@@ -264,6 +193,110 @@ def search_musicbrainz_artists(area_names):
     return []
 
 
+# ============================================================================
+
+# === CACHING ================================================================
+LOCATION_CACHE = "locations.pkl"
+MUSICBRAINZ_CACHE = "musicbrainz.pkl"
+PLAYLIST_CACHE = "playlist.pkl"
+TITLE_CACHE = "title.pkl"
+
+
+def load_location_cache():
+    if not os.path.exists(LOCATION_CACHE):
+        return {}
+
+    try:
+        with open(LOCATION_CACHE, "rb") as file:
+            cache = pickle.load(file)
+
+        return cache if isinstance(cache, dict) else {}
+
+    except (
+        EOFError,
+        pickle.UnpicklingError,
+        AttributeError
+    ):
+        return {}
+
+
+def save_location_cache(cache):
+    with open(LOCATION_CACHE, "wb") as file:
+        pickle.dump(cache, file)
+
+
+def load_musicbrainz_cache():
+    if not os.path.exists(MUSICBRAINZ_CACHE):
+        return {}
+
+    try:
+        with open(MUSICBRAINZ_CACHE, "rb") as file:
+            cache = pickle.load(file)
+
+        return cache if isinstance(cache, dict) else {}
+
+    except (
+        EOFError,
+        pickle.UnpicklingError,
+        AttributeError
+    ):
+        return {}
+
+
+def save_musicbrainz_cache(cache):
+    with open(MUSICBRAINZ_CACHE, "wb") as file:
+        pickle.dump(cache, file)
+
+
+def load_playlist():
+    if not os.path.exists(PLAYLIST_CACHE):
+        return []
+
+    try:
+        with open(PLAYLIST_CACHE, "rb") as file:
+            cache = pickle.load(file)
+
+        return cache if isinstance(cache, list) else []
+
+    except (
+        EOFError,
+        pickle.UnpicklingError,
+        AttributeError
+    ):
+        return []
+
+
+def save_playlist_cache():
+    with open(PLAYLIST_CACHE, "wb") as file:
+        pickle.dump(playlist, file)
+
+
+def load_playlist_title():
+    if not os.path.exists(TITLE_CACHE):
+        return "My Playlist"
+
+    try:
+        with open(TITLE_CACHE, "rb") as file:
+            title = pickle.load(file)
+
+        return title if isinstance(title, str) else "My Playlist"
+
+    except (
+        EOFError,
+        pickle.UnpicklingError,
+        AttributeError
+    ):
+        return "My Playlist"
+
+
+def save_playlist_title(title):
+    with open(TITLE_CACHE, "wb") as file:
+        pickle.dump(title, file)
+
+
+# ============================================================================
+
+# === ITUNES =================================================================
 def search_itunes_artist_tracks(artist_name, limit=5):
     response = requests.get(
         "https://itunes.apple.com/search",
@@ -294,18 +327,22 @@ def search_itunes_artist_tracks(artist_name, limit=5):
         })
 
     return tracks
+
+
 # ============================================================================
 
 class Playlist(FlaskForm):
-    song_title = StringField(
-        'Song Title',
+    title = StringField(
+        'Song',
         validators=[DataRequired()]
     )
     submit_add = SubmitField("Add Song")
     submit_remove = SubmitField("Remove Song")
 
-playlist = load_playlist_cache()
+playlist = load_playlist()
+playlist_title = load_playlist_title()
 shuffle_mode = False
+
 
 def store_song(my_song):
     my_song = my_song.strip()
@@ -315,11 +352,16 @@ def store_song(my_song):
         if item["song"].strip().lower() == my_song.lower():
             return
 
-    playlist.append(dict(
-        song = my_song,
-        date = datetime.today()
-    ))
+    #Add song to list object
+    item = dict(
+            song = my_song,
+            date = datetime.today()
+    )
+    item.update(metadata_itunes(my_song))
 
+    playlist.append(item)
+
+    # Pickle cache
     save_playlist_cache()
 
 def remove_song(my_song):
@@ -344,6 +386,96 @@ def search_itunes(term, limit):
     data = response.json()
     return data.get("results") or []
 
+def metadata_itunes(title):
+    parts = title.split(" - ", 1)
+
+    if len(parts) == 2:
+        artist_name = parts[0].strip()
+        track_name = parts[1].strip()
+
+        search_terms = [
+            f"{artist_name} {track_name}",
+            track_name
+        ]
+    else:
+        artist_name = None
+        track_name = title.strip()
+        search_terms = [track_name]
+
+    selected_track = None
+
+    for search_term in search_terms:
+        try:
+            results = search_itunes(search_term, 25)
+        except requests.RequestException:
+            continue
+
+        for result in results:
+            result_artist = result.get(
+                "artistName",
+                ""
+            ).casefold()
+
+            result_track = result.get(
+                "trackName",
+                ""
+            ).casefold()
+
+            if artist_name is not None:
+                is_match = (
+                    result_artist == artist_name.casefold()
+                    and result_track == track_name.casefold()
+                )
+            else:
+                is_match = (
+                    result_track == track_name.casefold()
+                )
+
+            if is_match and result.get("artworkUrl100"):
+                selected_track = result
+                break
+
+        if selected_track is None:
+            selected_track = next(
+                (
+                    result for result in results
+                    if result.get("artworkUrl100")
+                ),
+                None
+            )
+
+        if selected_track is not None:
+            break
+
+    if selected_track is None:
+        return {
+            "artwork_url": None,
+            "collection_name": None,
+            "track_url": None
+        }
+
+    return {
+        "artwork_url": selected_track.get("artworkUrl100"),
+        "collection_name": selected_track.get("collectionName"),
+        "track_url": selected_track.get("trackViewUrl")
+    }
+
+
+def update_metadata():
+    changed = False
+
+    for item in playlist:
+        if item.get("artwork_url"):
+            continue
+
+        item.update(
+            metadata_itunes(item["song"])
+        )
+
+        changed = True
+
+    if changed:
+        save_playlist_cache()
 
 @app.route("/lyrics")
 def lyrics():
@@ -377,18 +509,42 @@ def index():
     form = Playlist()
     if form.validate_on_submit():
         if form.submit_add.data:
-            store_song(form.song_title.data)
+            store_song(form.title.data)
         if form.submit_remove.data:
-            remove_song(form.song_title.data)
+            remove_song(form.title.data)
         return redirect(url_for('vp'))
     return render_template('index.html', form=form)
 
+@app.post('/api/playlist-title')
+def update_title():
+    data = request.get_json(silent=True) or {}
+    new_title = data.get("title", "").strip()
+
+    if not new_title:
+        return jsonify({
+            "error": "Playlist title cannot be empty."
+        }), 400
+
+    if len(new_title) > 80:
+        return jsonify({
+            "error": "Playlist title must be 80 characters or fewer."
+        }), 400
+
+    save_playlist_title(new_title)
+
+    return jsonify({
+        "success": True,
+        "title": new_title
+    })
+
 @app.route('/view_playlist')
 def vp():
+    update_metadata()
+
     songs = list(playlist)
     if shuffle_mode:
         random.shuffle(songs)
-    return render_template('vp.html', playlist=songs, shuffle_mode=shuffle_mode)
+    return render_template('vp.html', playlist=songs, shuffle_mode=shuffle_mode, playlist_title = load_playlist_title())
 
 @app.route('/toggle_shuffle')
 def toggle_shuffle():
@@ -568,7 +724,6 @@ def api_nearby_artists():
             return jsonify({
                 "error": (
                     "MusicBrainz is temporarily busy. "
-                    "Please wait a moment and try again."
                 )
             }), 503
 
@@ -586,12 +741,7 @@ def api_nearby_artists():
         }), 502
 
     except Exception as error:
-        print("Nearby artist error:", repr(error), flush=True)
-
-        return jsonify({
-            "error": "Unable to generate a nearby playlist."
-        }), 502
-
+        print("Nearby artist error.", repr(error), flush=True)
 
 @app.post("/api/add-song")
 def api_add_song():

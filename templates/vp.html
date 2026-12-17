@@ -4,11 +4,16 @@
 
 {% block content %}
 
-<h1 class="fw-bold">My Playlist</h1>
+<h1
+    id="playlist-title"
+    class="fw-bold"
+    style="cursor: pointer;"
+    title="Double-click to rename"
+>
+    {{ playlist_title|default("My Playlist") }}
+</h1>
 
-<p class="text-secondary">
-    {{ playlist|length }} songs in your playlist
-</p>
+<p></p>
 
 <div class="d-flex flex-wrap gap-2 mb-4">
 
@@ -49,33 +54,82 @@
 
                 <thead>
                     <tr>
-                        <th>#</th>
-                        <th>Song Title</th>
-                        <th></th>
+                        <th class="align-middle">#</th>
+                        <th class="align-middle">Album</th>
+                        <th class="text-start align-middle">Song</th>
+                        <th class="align-middle"></th>
                     </tr>
                 </thead>
 
                 <tbody>
 
                     {% for item in playlist %}
-
                         {% set parts = item.song.split(' - ', 1) %}
 
                         <tr>
-                            <td>{{ loop.index }}</td>
-                            <td>{{ item.song }}</td>
-                            <td class="text-end">
-                                {% if parts|length == 2 %}
-                                    <a class="btn btn-outline-success btn-sm"
-                                       href="{{ url_for('lyrics', artist=parts[0], title=parts[1]) }}">
-                                        Lyrics
-                                    </a>
+                            <td class="align-middle">
+                                {{ loop.index }}
+                            </td>
+
+                            <td class="align-middle">
+                                {% if item.artwork_url %}
+
+                                    <img
+                                        src="{{ item.artwork_url }}"
+                                        width="64"
+                                        height="64"
+                                        alt="Album cover for {{ item.song }}"
+                                        class="rounded"
+                                        loading="lazy"
+                                        style="object-fit: cover;"
+                                    >
+
                                 {% else %}
-                                    <a class="btn btn-outline-success btn-sm"
-                                       href="{{ url_for('lyrics', title=item.song) }}">
+
+                                    <span class="text-secondary">
+                                        No cover
+                                    </span>
+
+                                {% endif %}
+                            </td>
+
+                            <td class="text-start align-middle">
+                                {{ item.song }}
+                            </td>
+
+                            <td class="text-end align-middle">
+
+                                {% if parts|length == 2 %}
+
+                                    <a
+                                        class="btn btn-outline-success btn-sm
+                                               d-inline-flex align-items-center
+                                               justify-content-center"
+                                        href="{{ url_for(
+                                            'lyrics',
+                                            artist=parts[0],
+                                            title=parts[1]
+                                        ) }}"
+                                    >
                                         Lyrics
                                     </a>
+
+                                {% else %}
+
+                                    <a
+                                        class="btn btn-outline-success btn-sm
+                                               d-inline-flex align-items-center
+                                               justify-content-center"
+                                        href="{{ url_for(
+                                            'lyrics',
+                                            title=item.song
+                                        ) }}"
+                                    >
+                                        Lyrics
+                                    </a>
+
                                 {% endif %}
+
                             </td>
                         </tr>
 
@@ -106,5 +160,92 @@
 
     </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const titleElement = document.getElementById("playlist-title");
+
+    titleElement.addEventListener("dblclick", () => {
+        editPlaylistTitle();
+    });
+});
+
+
+async function editPlaylistTitle() {
+    const heading = document.getElementById("playlist-title");
+    const currentTitle = heading.textContent.trim();
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = currentTitle;
+    input.className = "form-control form-control-lg fw-bold";
+    input.maxLength = 80;
+
+    heading.replaceWith(input);
+    input.focus();
+    input.select();
+
+    let finished = false;
+
+    async function saveTitle() {
+        if (finished) {
+            return;
+        }
+
+        finished = true;
+
+        const newTitle = input.value.trim();
+
+        if (!newTitle) {
+            input.replaceWith(heading);
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                "{{ url_for('update_title') }}",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        title: newTitle
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || "Unable to save playlist title."
+                );
+            }
+
+            heading.textContent = data.title;
+            input.replaceWith(heading);
+
+        } catch (error) {
+            alert(error.message);
+            input.replaceWith(heading);
+        }
+    }
+
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            saveTitle();
+        }
+
+        if (event.key === "Escape") {
+            finished = true;
+            input.replaceWith(heading);
+        }
+    });
+
+    input.addEventListener("blur", saveTitle);
+}
+</script>
 
 {% endblock %}
