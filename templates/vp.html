@@ -51,6 +51,7 @@
                     <tr>
                         <th>#</th>
                         <th>Song Title</th>
+                        <th></th>
                     </tr>
                 </thead>
 
@@ -58,9 +59,24 @@
 
                     {% for item in playlist %}
 
+                        {% set parts = item.song.split(' - ', 1) %}
+
                         <tr>
                             <td>{{ loop.index }}</td>
                             <td>{{ item.song }}</td>
+                            <td class="text-end">
+                                {% if parts|length == 2 %}
+                                    <a class="btn btn-outline-success btn-sm"
+                                       href="{{ url_for('lyrics', artist=parts[0], title=parts[1]) }}">
+                                        Lyrics
+                                    </a>
+                                {% else %}
+                                    <a class="btn btn-outline-success btn-sm"
+                                       href="{{ url_for('lyrics', title=item.song) }}">
+                                        Lyrics
+                                    </a>
+                                {% endif %}
+                            </td>
                         </tr>
 
                     {% endfor %}
