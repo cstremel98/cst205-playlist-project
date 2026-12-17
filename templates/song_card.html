@@ -29,10 +29,21 @@
 
         {% endif %}
 
-        <a class="btn btn-outline-success"
-           href="{{ url_for('track_details', artist=track.artistName, title=track.trackName) }}">
-            Track Details
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+
+            <a class="btn btn-outline-success"
+               href="{{ url_for('track_details', artist=track.artistName, title=track.trackName) }}">
+                Track Details
+            </a>
+
+            <button type="button"
+                    class="btn btn-success add-song-btn"
+                    data-artist="{{ track.artistName }}"
+                    data-track="{{ track.trackName }}">
+                Add to Playlist
+            </button>
+
+        </div>
 
     </div>
 

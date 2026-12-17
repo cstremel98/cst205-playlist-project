@@ -70,6 +70,44 @@
 
     {{ bootstrap.load_js() }}
 
+    <script>
+    document.addEventListener("click", async (event) => {
+        const button = event.target.closest(".add-song-btn");
+
+        if (!button || button.disabled) {
+            return;
+        }
+
+        const originalText = button.textContent;
+        button.disabled = true;
+        button.textContent = "Adding...";
+
+        try {
+            const response = await fetch("{{ url_for('api_add_song') }}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    artist_name: button.dataset.artist,
+                    track_name: button.dataset.track
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to add song.");
+            }
+
+            button.textContent = "Added";
+            button.classList.replace("btn-success", "btn-outline-light");
+        } catch (error) {
+            button.disabled = false;
+            button.textContent = originalText;
+            alert(error.message);
+        }
+    });
+    </script>
+
 </body>
 
 
