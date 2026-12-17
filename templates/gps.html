@@ -4,8 +4,6 @@
 
 {% block content %}
 
-<h1 class="fw-bold mb-3">Nearby Artists</h1>
-
 <div class="mb-3" style="max-width: 180px;">
     <label for="radius-miles" class="form-label">
         Search radius (miles)
@@ -65,32 +63,6 @@ function addTextElement(parent, tagName, text, className) {
     return element;
 }
 
-async function addSong(buttonElement, track) {
-    buttonElement.disabled = true;
-
-    const response = await fetch(
-        "{{ url_for('api_add_song') }}",
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                artist_name: track.artist_name,
-                track_name: track.track_name
-            })
-        }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.error || "Unable to add song.");
-    }
-
-    buttonElement.textContent = "Added";
-}
-
 function renderArtists(artists) {
     resultsContainer.innerHTML = "";
 
@@ -137,9 +109,10 @@ function renderArtists(artists) {
 
             const trackLink = document.createElement("a");
             trackLink.textContent = track.track_name;
-            trackLink.href = track.track_url || "#";
-            trackLink.target = "_blank";
-            trackLink.rel = "noopener noreferrer";
+            trackLink.href =
+                "{{ url_for('track_details') }}" +
+                `?artist=${encodeURIComponent(track.artist_name)}` +
+                `&title=${encodeURIComponent(track.track_name)}`;
             trackLink.className = "text-light text-decoration-none fw-bold";
             details.appendChild(trackLink);
 
@@ -153,19 +126,15 @@ function renderArtists(artists) {
             trackRow.appendChild(details);
 
             const addButton = document.createElement("button");
-            addButton.textContent = "Add";
-            addButton.className = "btn btn-outline-success btn-sm";
-            addButton.addEventListener("click", async () => {
-                try {
-                    await addSong(addButton, track);
-                } catch (error) {
-                    addButton.disabled = false;
-                    status.textContent = error.message;
-                }
-            });
+            addButton.type = "button";
+            addButton.className = "btn btn-success btn-sm add-song-btn";
+            addButton.dataset.artist = track.artist_name;
+            addButton.dataset.track = track.track_name;
+            addButton.textContent = "+";
+
+            cardBody.appendChild(trackRow);
 
             trackRow.appendChild(addButton);
-            cardBody.appendChild(trackRow);
         });
 
         card.appendChild(cardBody);

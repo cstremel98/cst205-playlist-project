@@ -4,17 +4,8 @@
 
 {% block content %}
 
-<div class="mb-5">
-    <h1 class="display-5 fw-bold">Your Music Library</h1>
-    <p class="text-secondary">
-        Manage your playlist and explore music.
-    </p>
-</div>
-
 <div class="card bg-black rounded-3 mb-4">
     <div class="card-body p-4">
-
-        <h3 class="mb-4">Search iTunes</h3>
 
         <form method="get" action="{{ url_for('searching') }}">
 
@@ -41,9 +32,6 @@
 
 <div class="card bg-black rounded-3">
     <div class="card-body p-4">
-
-        <h3 class="mb-4">Music Menu</h3>
-
         <div class="d-grid gap-3">
 
             <a href="{{ url_for('vp') }}"

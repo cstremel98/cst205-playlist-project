@@ -1,3 +1,8 @@
+# UI: Tanner
+# 'Add' button on song page: Batkhuu
+# iTunes API: Eduardo
+# GPS and cache: Charles
+
 import csv
 import os
 import pickle
@@ -28,12 +33,15 @@ app.config['SECRET_KEY'] = 'csumb-otter'
 bootstrap = Bootstrap5(app)
 
 # === GPS ====================================================================
+# Charles
+# Uses Python libraries and API to grab user location (with permission) as GPS, convert to MusicBrainz readable, grab all artists within the range (MusicBrainz has 'nearby areas'), convert their locations back into GPS, calculate distance, then exclude artists outside the chosen radius. 
 MUSICBRAINZ_HEADERS = {
     "User-Agent": "Soundroom (cstremel@csumb.edu)",
     "Accept": "application/json"
 }
 
-# Adhere to MusicBrainz request rate
+# Adhere to MusicBrainz request rate.
+# Before this, I got locked out very quickly.
 MUSICBRAINZ_MIN_INTERVAL = 1.1
 last_musicbrainz_request = 0.0
 
@@ -41,16 +49,17 @@ geocoder = Nominatim(
     user_agent="Soundroom (cstremel@csumb.edu)",
 )
 
+# Similar to MusicBrainz limiter.
 geocode_request = RateLimiter(
     geocoder.geocode,
     min_delay_seconds=1
 )
-
 reverse_geocode_request = RateLimiter(
     geocoder.reverse,
     min_delay_seconds=1
 )
 
+# Convert location name into coordinates for use in calculation.
 def geocode_artist_area(place_name):
     if not place_name:
         return None
@@ -79,8 +88,10 @@ def geocode_artist_area(place_name):
 
     return coordinates
 
-RADIUS_MILES = 100
+# Default to 50 miles radius.
+RADIUS_MILES = 50
 
+# Calculates distance after all conversions.
 def calculate_distance_miles(
     user_latitude,
     user_longitude,
@@ -104,7 +115,7 @@ def calculate_distance_miles(
         1
     )
 
-
+# Convert user GPS into area for MusicBrainz.
 def get_user_area(latitude, longitude):
     location = reverse_geocode_request(
         (latitude, longitude),
@@ -136,7 +147,7 @@ def get_user_area(latitude, longitude):
         "display_name": location.address
     }
 
-
+# MusicBrainz search.
 def search_musicbrainz_artists(area_names):
     global last_musicbrainz_request
 
@@ -198,10 +209,11 @@ def search_musicbrainz_artists(area_names):
         return artists
 
     return []
-
-
 # ============================================================================
+
 # === CACHING ================================================================
+# Charles
+# Pickle cache operations.
 LOCATION_CACHE = "locations.pkl"
 MUSICBRAINZ_CACHE = "musicbrainz.pkl"
 PLAYLIST_CACHE = "playlist.pkl"
@@ -298,11 +310,10 @@ def load_playlist_title():
 def save_playlist_title(title):
     with open(TITLE_CACHE, "wb") as file:
         pickle.dump(title, file)
-
-
 # ============================================================================
 
 # === ITUNES =================================================================
+# Eduardo
 def search_itunes_artist_tracks(artist_name, limit=5):
     response = requests.get(
         "https://itunes.apple.com/search",
@@ -333,8 +344,6 @@ def search_itunes_artist_tracks(artist_name, limit=5):
         })
 
     return tracks
-
-
 # ============================================================================
 
 playlist = load_playlist()
@@ -463,7 +472,7 @@ def update_metadata():
     changed = False
 
     for item in playlist:
-        if item.get("artwork_url"):
+        if item.get("artwork_url") and item.get("track_url"):
             continue
 
         item.update(
@@ -741,6 +750,9 @@ def api_nearby_artists():
 
             tracks = search_itunes_artist_tracks(artist_name)
 
+            if not tracks:
+                continue
+
             artists.append({
                 "name": artist_name,
                 "type": artist_type,
@@ -793,7 +805,6 @@ def api_nearby_artists():
         return jsonify({
             "error": "Unable to generate a nearby playlist."
         }), 502
-
 
 @app.post("/api/add-song")
 def api_add_song():

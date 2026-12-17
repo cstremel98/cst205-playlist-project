@@ -99,7 +99,29 @@
                             </td>
 
                             <td class="text-start align-middle">
-                                {{ item.song }}
+                                {% if item.track_url %}
+
+                                    <a class="text-light"
+                                       href="{{ item.track_url }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer">
+                                        {{ item.song }}
+                                    </a>
+
+                                {% elif parts|length == 2 %}
+
+                                    <a class="text-light"
+                                       href="{{ url_for(
+                                           'track_details',
+                                           artist=parts[0],
+                                           title=parts[1]
+                                       ) }}">
+                                        {{ item.song }}
+                                    </a>
+
+                                {% else %}
+                                    {{ item.song }}
+                                {% endif %}
                             </td>
 
                             <td class="text-end align-middle">
@@ -175,12 +197,6 @@
         {% else %}
 
             <div class="text-center py-4">
-
-                <h4>Your playlist is empty</h4>
-
-                <p class="text-secondary">
-                    Search for music to get started.
-                </p>
 
                 <a href="{{ url_for('index') }}"
                    class="btn btn-success">
